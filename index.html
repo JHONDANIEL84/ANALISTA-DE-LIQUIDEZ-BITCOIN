@@ -2304,7 +2304,7 @@
     ctx.font = '12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
     ctx.fillText('Precio BTC', padLeft + 4, padTop - 7);
-    ctx.fillText('Profundidad OB + Liquidaciones', splitX + 6, padTop - 7);
+    ctx.fillText(w < 480 ? 'OB + Liquidaciones' : 'Profundidad OB + Liquidaciones', splitX + 6, padTop - 7);
 
     // Velas históricas (15m) si existen, de forma sutil detrás de la línea en vivo
     const visibleCandles = state.candles.slice(-28);
@@ -2351,6 +2351,7 @@
     }
 
     // Marcador del Imán #1 y #2
+    const primaryPillY = calc.primaryTarget ? clamp(priceToY(calc.primaryTarget.center) - 10, padTop + 2, padTop + plotH - 22) : null;
     const drawTargetLine = (target, label, isPrimary) => {
       if (!target) return;
       const y = priceToY(target.center);
@@ -2365,11 +2366,16 @@
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // Pill izquierda
+      // Pill izquierda (evitar solape entre #1 y #2)
       ctx.font = 'bold 12px system-ui, -apple-system, sans-serif';
       const txt = `${label} ${fmtUSD(target.center, 0)}`;
       const tw = ctx.measureText(txt).width + 12;
-      const py = clamp(y - 10, padTop + 2, padTop + plotH - 22);
+      let py = clamp(y - 10, padTop + 2, padTop + plotH - 22);
+      if (!isPrimary && primaryPillY !== null && Math.abs(py - primaryPillY) < 22) {
+        py = y >= priceToY(calc.primaryTarget.center)
+          ? clamp(primaryPillY + 23, padTop + 2, padTop + plotH - 22)
+          : clamp(primaryPillY - 23, padTop + 2, padTop + plotH - 22);
+      }
       ctx.fillStyle = isPrimary ? cPrimary : cCard;
       ctx.strokeStyle = cPrimary;
       ctx.lineWidth = 1;
@@ -2438,9 +2444,13 @@
     ctx.fillStyle = cMuted;
     ctx.font = '12px system-ui, -apple-system, sans-serif';
     ctx.textAlign = 'left';
-    ctx.fillText(`Buckets: $${state.bucketSize} · Rango: ±${(state.rangePct * 100).toFixed(1)}%`, padLeft + 4, h - 10);
+    const leftNote = w < 480 ? `$${state.bucketSize} · ±${(state.rangePct * 100).toFixed(1)}%` : `Buckets: $${state.bucketSize} · Rango: ±${(state.rangePct * 100).toFixed(1)}%`;
+    const shortEx = state.source === 'live'
+      ? `${(state.exchange || '').toUpperCase()} Live${state.transport ? ' · ' + state.transport.toUpperCase() : ''}`
+      : 'Simulación';
+    ctx.fillText(leftNote, padLeft + 4, h - 10);
     ctx.textAlign = 'right';
-    ctx.fillText(state.source === 'live' ? getExchangeDisplay() : 'Simulación local BTC', padLeft + plotW, h - 10);
+    ctx.fillText(w < 480 ? shortEx : (state.source === 'live' ? getExchangeDisplay() : 'Simulación local BTC'), padLeft + plotW, h - 10);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
